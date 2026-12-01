@@ -9,7 +9,7 @@ import { DEMO, PROD } from './util.ts'
 const port = Number(process.env.PORT ?? 3100)
 if (DEMO) seed()
 if (PROD) {
-  if (!process.env.APP_URL && !process.env.RENDER_EXTERNAL_URL) throw new Error('Set APP_URL to your public https address before starting in production.')
+  if (!process.env.APP_URL) throw new Error('Set APP_URL to your public https address before starting in production.')
   const html = readFileSync('dist/index.html', 'utf8')
   app.use('*', async (c, next) => { await next(); c.header('referrer-policy', 'same-origin'); c.header('x-frame-options', 'DENY'); c.header('strict-transport-security', 'max-age=31536000'); if (DEMO) c.header('x-robots-tag', 'noindex') })
   app.get('/assets/*', serveStatic({ root: './dist', onFound: (_, c) => { c.header('cache-control', 'public, max-age=31536000, immutable') } }))

@@ -1,12 +1,12 @@
 import { DatabaseSync } from 'node:sqlite'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 
-const path = process.env.DATABASE_PATH ?? 'data/square-circles.db'
+const VERCEL = !!process.env.VERCEL
+const path = VERCEL ? '/tmp/square-circles.db' : process.env.DATABASE_PATH ?? 'data/square-circles.db'
 if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true })
-export const db = new DatabaseSync(path)
-db.exec('PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=4000;')
+let db: DatabaseSync
 
 const migrations = [`
 CREATE TABLE users (
@@ -48,11 +48,22 @@ CREATE TABLE stripe_events (id TEXT PRIMARY KEY, created_at INTEGER NOT NULL);
 CREATE INDEX i_circles ON circles(user_id); CREATE INDEX i_contacts ON contacts(user_id); CREATE INDEX i_events ON events(user_id);
 CREATE INDEX i_guests ON guests(event_id); CREATE INDEX i_messages ON messages(event_id,id);
 `]
-const at = (db.prepare('PRAGMA user_version').get() as any).user_version as number
-for (let i = at; i < migrations.length; i++) {
-  db.exec('BEGIN')
-  try { db.exec(migrations[i]); db.exec(`PRAGMA user_version=${i + 1}`); db.exec('COMMIT') } catch (e) { db.exec('ROLLBACK'); throw e }
+function open() {
+  db = new DatabaseSync(path)
+  // On Vercel the whole database must live in the one file, with no write-ahead log beside it.
+  db.exec(`PRAGMA journal_mode=${VERCEL ? 'MEMORY' : 'WAL'}; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=4000;`)
+  const at = (db.prepare('PRAGMA user_version').get() as any).user_version as number
+  for (let i = at; i < migrations.length; i++) {
+    db.exec('BEGIN')
+    try { db.exec(migrations[i]); db.exec(`PRAGMA user_version=${i + 1}`); db.exec('COMMIT') } catch (e) { db.exec('ROLLBACK'); throw e }
+  }
 }
+if (VERCEL) rmSync(path, { force: true })
+open()
+/** Used on Vercel to swap the whole database in and out. */
+export function load(data: Uint8Array | null) { db.close(); rmSync(path, { force: true }); if (data) writeFileSync(path, data); open() }
+export const dump = () => readFileSync(path)
+export const changes = () => (db.prepare('SELECT total_changes() n').get() as any).n as number
 
 export const id = () => randomBytes(9).toString('base64url')
 export const all = <T = any>(sql: string, ...p: any[]) => db.prepare(sql).all(...p) as T[]

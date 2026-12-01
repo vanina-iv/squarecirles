@@ -61,7 +61,11 @@ auth.post('/verify', async c => {
   const b = await body(c), { kind, value } = normalize(b.identifier)
   limit('verify:' + ip(c), DEMO ? 300 : 60, 36e5)
   // Everyone shares the demo code, so guesses are capped across all addresses and visitors.
-  if (DEMO) limit('verify:demo', 300, 36e5)
+  if (DEMO) {
+    const g = get("SELECT attempts,expires_at FROM login_codes WHERE identifier='demo-guesses'"), live = g && g.expires_at > Date.now()
+    if (live && g.attempts >= 300) return fail('That’s a lot of tries. Take a breather and try again soon.', 429)
+    run("INSERT INTO login_codes VALUES ('demo-guesses','',?,?) ON CONFLICT(identifier) DO UPDATE SET attempts=excluded.attempts, expires_at=excluded.expires_at", live ? g.attempts + 1 : 1, live ? g.expires_at : Date.now() + 36e5)
+  }
   const row = get('SELECT * FROM login_codes WHERE identifier=?', value)
   if (!row || row.expires_at < Date.now() || row.attempts >= 5) return fail('That code has expired. Ask for a fresh one.')
   run('UPDATE login_codes SET attempts=attempts+1 WHERE identifier=?', value)

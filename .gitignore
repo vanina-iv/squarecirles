@@ -6,3 +6,4 @@ data
 # The repo is public: keep decks and source artwork local.
 *.pdf
 /*.png
+.vercel

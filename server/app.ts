@@ -6,7 +6,7 @@ import { auth, need, user } from './auth.ts'
 import { billing, prices, stripe } from './billing.ts'
 import { canCreate, events, invite, people, rituals, smart } from './events.ts'
 import { COLORS, DISTANCES, FREE } from './shared.ts'
-import { body, fail, json, ORIGIN, PROD, str, strs } from './util.ts'
+import { body, fail, json, ORIGIN, ORIGINS, PROD, str, strs } from './util.ts'
 
 export const app = new Hono()
 app.onError((e, c) => {
@@ -20,7 +20,7 @@ app.use('/api/*', async (c, next) => {
   const exempt = c.req.path === '/api/billing/webhook' || c.req.path === '/api/auth/oauth/apple/callback'
   if (!exempt && !['GET', 'HEAD'].includes(c.req.method)) {
     const o = c.req.header('origin')
-    if (o && o !== ORIGIN && (PROD || !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o))) fail('That request came from somewhere unexpected.', 403)
+    if (o && !ORIGINS.includes(o) && (PROD || !/^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(o))) fail('That request came from somewhere unexpected.', 403)
     if (!o && c.req.header('sec-fetch-site') && c.req.header('sec-fetch-site') !== 'same-origin') fail('That request came from somewhere unexpected.', 403)
   }
   await next()

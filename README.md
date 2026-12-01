@@ -27,10 +27,12 @@ Needs Node 24 or newer. Locally, sign-in codes appear on screen and checkout run
 - `server/shared.ts`: plans, vibes, tags, templates and place ideas. Edit copy here.
 - `web/src/screens`: one file per screen. `web/src/styles.css`: the whole look.
 
-## Hosted demo
+## Hosted demo on Vercel
 
-`render.yaml` sets up a free Render service: https://render.com/deploy?repo=https://github.com/vanina-iv/squarecirles
+1. Import this repo at https://vercel.com/new. `vercel.json` sets the build.
+2. Add the environment variable `DEMO_CODE`: six digits, kept private.
+3. After the first deploy, open Storage, add a Neon Postgres database to the project (this sets `DATABASE_URL`), then redeploy.
 
-Choose a private six-digit `DEMO_CODE` when asked. Sign in as demo@example.com with that code for sample data, or use any other email for a fresh account. No emails are sent and checkout is free. On the free plan the service sleeps when idle and its data resets to the samples on every restart.
+Sign in as demo@example.com with the code for sample data, or use any other email for a fresh account. No emails are sent and checkout is free. Data is kept between visits.
 
-Anyone with the code can open any account, so use made-up details only. Remove `DEMO_CODE` before a real launch.
+Anyone with the code can open any account, so use made-up details only. Remove `DEMO_CODE` before a real launch. `server/vercel.ts` explains how data is stored there.

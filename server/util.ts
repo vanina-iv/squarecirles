@@ -4,7 +4,10 @@ export const PROD = process.env.NODE_ENV === 'production'
 /** Hosted demo: one private access code signs people in, checkout is free and sample data is loaded. Not for real users. */
 export const DEMO = process.env.DEMO_CODE ?? ''
 if (DEMO && !/^[0-9]{6}$/.test(DEMO)) throw new Error('DEMO_CODE must be six digits.')
-export const ORIGIN = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${process.env.PORT ?? 3100}`).replace(/\/$/, '')
+const vercel = process.env.VERCEL ? [process.env.VERCEL_ENV === 'production' ? process.env.VERCEL_PROJECT_PRODUCTION_URL : process.env.VERCEL_BRANCH_URL, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL].filter(Boolean).map(h => 'https://' + h) : []
+export const ORIGIN = (process.env.APP_URL || vercel[0] || `http://localhost:${process.env.PORT ?? 3100}`).replace(/\/$/, '')
+/** Every address this deployment answers on. */
+export const ORIGINS = [ORIGIN, ...vercel]
 export const fail = (message: string, status: 400 | 401 | 402 | 403 | 404 | 409 | 413 | 429 | 500 | 503 = 400): never => { throw new HTTPException(status, { message }) }
 export const str = (v: unknown, max: number, label?: string): string => {
   const s = typeof v === 'string' ? v.trim().slice(0, max) : ''
@@ -24,7 +27,7 @@ export function limit(key: string, max: number, ms: number) {
   const h = hits.get(key); if (!h || h.until < now) { hits.set(key, { n: 1, until: now + ms }); return }
   if (++h.n > max) fail('That’s a lot of tries. Take a breather and try again soon.', 429)
 }
-export const ip = (c: Context): string => (process.env.TRUST_PROXY === '1' && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || (c.env as any)?.incoming?.socket?.remoteAddress || 'local'
+export const ip = (c: Context): string => ((process.env.TRUST_PROXY === '1' || process.env.VERCEL) && c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim()) || (c.env as any)?.incoming?.socket?.remoteAddress || 'local'
 
 // Wall-clock date maths, so a 19:30 ritual stays at 19:30 across daylight saving.
 const wall = (iso: string, zone: string) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: zone, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date(iso)).map(x => [x.type, +x.value])); return { y: p.year, m: p.month, d: p.day, h: p.hour, i: p.minute } }
