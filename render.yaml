@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: square-circles
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DEMO_CODE # six digits, asked for when you create the service
+        sync: false
